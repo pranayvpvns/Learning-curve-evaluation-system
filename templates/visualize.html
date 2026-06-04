@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Results - {{ skill }}</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .metric-value {
+            font-family: 'Monaco', monospace;
+            font-weight: bold;
+            color: #0d6efd;
+        }
+
+        /* The Right Panel Container */
+        .right-panel-stack {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 120px);
+            /* Adjusts to fit screen height */
+            gap: 20px;
+        }
+
+        /* 60% Height for Graph */
+        .graph-container {
+            flex: 0 0 60%;
+            min-height: 0;
+            /* Important for flex-shrink */
+        }
+
+        /* 40% Height for Insight */
+        .insight-container {
+            flex: 0 0 35%;
+            /* Reduced slightly to account for gaps */
+            min-height: 0;
+            background: #ffffff;
+            border-top: 4px solid #0d6efd;
+            border-radius: 12px;
+            padding: 20px;
+            overflow-y: auto;
+            /* Scroll ONLY inside this box if text is long */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .loading-text {
+            color: #adb5bd;
+            font-style: italic;
+        }
+    </style>
+</head>
+
+<body class="py-4">
+    <div class="container-fluid px-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h4 fw-bold m-0 text-dark">Learning Analytics Dashboard</h1>
+            <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">← New Dataset</a>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-3">
+                <div class="card mb-3">
+                    <div class="card-body py-3">
+                        <h6 class="fw-bold mb-3 text-uppercase small text-secondary border-bottom pb-2">Filters</h6>
+                        <div class="mb-3">
+                            <label class="small text-muted mb-1">Student</label>
+                            <select id="studentSelect" class="form-select form-select-sm" onchange="updateChart()">
+                                {% for s in student_list %} <option value="{{ s }}">{{ s }}</option> {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-0">
+                            <label class="small text-muted mb-1">Skill</label>
+                            <select id="skillSelect" class="form-select form-select-sm" onchange="updateChart()">
+                                {% for sk in skill_list %} <option value="{{ sk }}">{{ sk }}</option> {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-body py-3">
+                        <h6 class="fw-bold mb-3 text-uppercase small text-secondary border-bottom pb-2">Model Metrics
+                        </h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0" style="font-size: 0.85rem;">
+                                <thead>
+                                    <tr>
+                                        <th>Metric</th>
+                                        <th>BKT</th>
+                                        <th>PFA</th>
+                                        <th>Meta</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>AUC</td>
+                                        <td class="metric-value">{{ metrics.AUC_BKT }}</td>
+                                        <td class="metric-value">{{ metrics.AUC_PFA }}</td>
+                                        <td class="text-success fw-bold">{{ metrics.AUC_META }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>RMSE</td>
+                                        <td class="metric-value">{{ metrics['RMSE_BKT'] }}</td>
+                                        <td class="metric-value">{{ metrics['RMSE_PFA'] }}</td>
+                                        <td class="text-success fw-bold">{{ metrics['RMSE_META'] }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>R²</td>
+                                        <td class="metric-value text-muted">{{ metrics['R2_BKT'] }}</td>
+                                        <td class="metric-value text-muted">{{ metrics['R2_PFA'] }}</td>
+                                        <td class="text-success fw-bold">{{ metrics['R2_META'] }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-9">
+                <div class="right-panel-stack">
+
+                    <div class="card graph-container">
+                        <div class="card-body p-3 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="fw-bold text-uppercase small m-0 text-muted">Performance Curve</h6>
+                                <span class="badge bg-light text-dark border small">Error Rate View</span>
+                            </div>
+                            <div class="flex-grow-1" style="position: relative;">
+                                <canvas id="skillChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="insight-container shadow-sm">
+                        <div class="d-flex align-items-center mb-2 border-bottom pb-2">
+                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2"
+                                style="width:24px; height:24px; font-size:10px;">AI</div>
+                            <h6 class="fw-bold text-uppercase small mb-0 text-primary">Interpretive Insight</h6>
+                        </div>
+                        <p id="insightText" class="text-secondary mb-0" style="line-height: 1.6; font-size: 0.95rem;">
+                            Ready for analysis...
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('skillChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { min: 0, max: 1, title: { display: true, text: 'Error Rate' }, grid: { color: 'rgba(0,0,0,0.05)' } },
+                    x: { grid: { display: false } }
+                },
+                plugins: {
+                    legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 10, font: { size: 11 } } }
+                }
+            }
+        });
+
+        function updateChart() {
+            const studentId = document.getElementById('studentSelect').value;
+            const skill = document.getElementById('skillSelect').value;
+            const insightLabel = document.getElementById("insightText");
+
+            insightLabel.innerHTML = '<span class="loading-text">Analyzing trajectory...</span>';
+
+            fetch(`/student/${studentId}/skill/${skill}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert("Pair set not found for this student-skill combination.");
+                        return;
+                    }
+                    chart.data.labels = data.x.map(x => 'Op ' + x);
+                    chart.data.datasets = [{
+                        label: `Raw Error`,
+                        data: data.y_actual,
+                        borderColor: '#ef4444',
+                        borderWidth: 2,
+                        pointRadius: 4,
+                        fill: false,
+                        tension: 0.3
+                    }];
+
+                    if (data.y_adjusted) {
+                        chart.data.datasets.push({
+                            label: "Adjusted Accuracy",
+                            data: data.y_adjusted,
+                            borderColor: "#8b5cf6",
+                            borderDash: [5, 5],
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.3
+                        });
+                    }
+                    chart.update();
+
+                    return fetch("/generate_insight", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ x: data.x, y: data.y_actual })
+                    });
+                })
+                .then(res => res.json())
+                .then(result => { insightLabel.innerText = result.insight; })
+                .catch(err => console.error("Error:", err));
+        }
+        window.onload = updateChart;
+    </script>
+</body>
+
+</html>

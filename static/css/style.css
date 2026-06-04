@@ -1,0 +1,45 @@
+body {
+    font-family: Arial, sans-serif;
+    background: #f8f9fb;
+    color: #222;
+}
+
+.container {
+    width: 900px;
+    margin: 30px auto;
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+h1 {
+    margin-top: 0;
+}
+
+form input[type=file] {
+    display: block;
+    margin: 10px 0;
+}
+
+button {
+    padding: 8px 14px;
+    background: #1976D2;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.metrics {
+    border-collapse: collapse;
+    width: 50%;
+}
+
+.metrics th,
+.metrics td {
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    text-align: left;
+}
+
